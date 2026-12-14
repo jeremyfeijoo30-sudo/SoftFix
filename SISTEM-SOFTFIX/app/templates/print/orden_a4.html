@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Comprobante {{ orden.codigo }} — {{ cfg.nombre_taller }}</title>
+  <style>
+    body { font-family: "Segoe UI", Arial, sans-serif; color: #111; margin: 18px; font-size: 13px; }
+    .sheet { max-width: 780px; margin: 0 auto; }
+    .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #1e293b; padding-bottom: 10px; margin-bottom: 14px; }
+    .brand { display: flex; gap: 12px; align-items: center; }
+    .brand img { max-height: 56px; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 14px; }
+    .box { border: 1px solid #cbd5e1; border-radius: 6px; padding: 10px; }
+    .box h3 { margin: 0 0 6px 0; font-size: 12px; text-transform: uppercase; color: #334155; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
+    th, td { border-bottom: 1px solid #e2e8f0; padding: 6px; text-align: left; }
+    .right { text-align: right; }
+    .clauses { font-size: 11px; color: #475569; white-space: pre-line; border-top: 1px solid #cbd5e1; padding-top: 8px; }
+    .sigs { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 42px; text-align: center; }
+    .sig-line { border-top: 1px solid #334155; padding-top: 4px; font-size: 12px; }
+    .no-print { margin-bottom: 14px; display: flex; gap: 8px; }
+    @media print { .no-print { display: none; } body { margin: 0; } }
+  </style>
+</head>
+<body>
+  <div class="sheet">
+    <div class="no-print">
+      <button onclick="window.print()">🖨 Imprimir ahora</button>
+      <a href="/ordenes/{{ orden.id }}/pdf?formato=a4"><button type="button">📄 Descargar PDF</button></a>
+      <button onclick="window.close()">Cerrar</button>
+    </div>
+
+    <div class="header">
+      <div class="brand">
+        {% if cfg.ruta_logo %}<img src="/{{ cfg.ruta_logo }}" alt="Logo" />{% endif %}
+        <div>
+          <strong style="font-size:18px;">{{ cfg.nombre_taller }}</strong><br />
+          {{ cfg.direccion }}<br />
+          WhatsApp: {{ cfg.telefono_whatsapp }} · {{ cfg.email }}
+          {% if cfg.ruc_nit %}<br />RUC: {{ cfg.ruc_nit }}{% endif %}
+        </div>
+      </div>
+      <div class="right">
+        <strong style="font-size:18px;">{{ orden.codigo }}</strong><br />
+        Ingreso: {{ orden.fecha_ingreso }}<br />
+        Estado: <strong>{{ orden.estado }}</strong> ({{ orden.prioridad }})
+      </div>
+    </div>
+
+    <div class="grid2">
+      <div class="box">
+        <h3>Datos del Cliente</h3>
+        <strong>{{ orden.cliente_nombre }}</strong><br />
+        Tel / WhatsApp: {{ orden.cliente_telefono }}<br />
+        Cédula/RUC: {{ orden.cliente_documento or 'N/D' }}<br />
+        Correo: {{ orden.cliente_email or 'N/D' }}
+      </div>
+      <div class="box">
+        <h3>Datos del Equipo</h3>
+        <strong>{{ orden.tipo_dispositivo }} · {{ orden.marca }} {{ orden.modelo }}</strong><br />
+        Serie: <code>{{ orden.numero_serie }}</code><br />
+        Accesorios: {{ orden.accesorios or 'Ninguno' }}
+      </div>
+    </div>
+
+    <div class="box" style="margin-bottom:12px;">
+      <h3>Diagnóstico y Estado Inicial</h3>
+      <strong>Falla reportada:</strong> {{ orden.falla_reportada }}<br />
+      <strong>Estado físico al recibirlo:</strong> {{ orden.estado_fisico }}<br />
+      {% if orden.diagnostico_tecnico %}<strong>Diagnóstico técnico:</strong> {{ orden.diagnostico_tecnico }}<br />{% endif %}
+      {% if orden.proceso_realizado %}<strong>Proceso realizado:</strong> {{ orden.proceso_realizado }}{% endif %}
+    </div>
+
+    {% if repuestos %}
+    <table>
+      <thead><tr><th>Repuesto</th><th>Cant.</th><th class="right">P. Unit</th><th class="right">Subtotal</th></tr></thead>
+      <tbody>
+        {% for r in repuestos %}
+          <tr><td>{{ r.descripcion }}</td><td>{{ r.cantidad }}</td><td class="right">${{ '%.2f'|format(r.precio_venta_unitario) }}</td><td class="right">${{ '%.2f'|format(r.subtotal) }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+
+    <table>
+      <tr><td>Mano de Obra</td><td class="right">${{ '%.2f'|format(orden.mano_obra) }}</td></tr>
+      <tr><td>Repuestos</td><td class="right">${{ '%.2f'|format(orden.total_repuestos) }}</td></tr>
+      <tr><td>{% if orden.incluye_iva %}IVA ({{ '%.0f'|format(orden.iva_porcentaje) }}%){% else %}IVA (No aplica){% endif %}</td><td class="right">${{ '%.2f'|format(orden.iva_monto) }}</td></tr>
+      <tr><td><strong>TOTAL</strong></td><td class="right"><strong>${{ '%.2f'|format(orden.total) }}</strong></td></tr>
+      <tr><td>Total Abonado / Pagado</td><td class="right">${{ '%.2f'|format(orden.total_pagado) }}</td></tr>
+      <tr><td><strong>SALDO PENDIENTE</strong></td><td class="right"><strong>${{ '%.2f'|format(orden.saldo_pendiente) }}</strong></td></tr>
+    </table>
+
+    <div class="clauses">
+      <strong>Términos y Condiciones:</strong><br />{{ cfg.clausulas_recepcion }}
+    </div>
+
+    <div class="sigs">
+      <div class="sig-line">Firma del Cliente ({{ orden.cliente_nombre }})</div>
+      <div class="sig-line">Recibido por {{ cfg.nombre_taller }}</div>
+    </div>
+  </div>
+</body>
+</html>

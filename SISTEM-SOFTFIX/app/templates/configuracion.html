@@ -1,0 +1,232 @@
+{% extends "base.html" %}
+{% block title %}Configuración — {{ cfg.nombre_taller }}{% endblock %}
+{% block page_title %}⚙️ Configuración del Sistema y SoftFix{% endblock %}
+
+{% block content %}
+{% if ok %}<div class="alert alert-ok">{{ ok }}</div>{% endif %}
+{% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
+
+<div class="grid grid-2">
+  <!-- Datos generales, apariencia e IVA -->
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">Datos del Taller, Apariencia e Impuestos</h2>
+    </div>
+    <form method="post" action="/configuracion/guardar">
+      <div class="grid grid-2">
+        <div class="form-group">
+          <label>Nombre del Taller <span class="req">*</span></label>
+          <input name="nombre_taller" value="{{ cfg.nombre_taller }}" required />
+        </div>
+        <div class="form-group">
+          <label>RUC / Cédula</label>
+          <input name="ruc_nit" value="{{ cfg.ruc_nit or '' }}" placeholder="Ej. 110xxxxxxx001" />
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Dirección <span class="req">*</span></label>
+        <input name="direccion" value="{{ cfg.direccion }}" required />
+      </div>
+
+      <div class="grid grid-2">
+        <div class="form-group">
+          <label>Teléfono / WhatsApp <span class="req">*</span></label>
+          <input name="telefono_whatsapp" value="{{ cfg.telefono_whatsapp }}" required />
+        </div>
+        <div class="form-group">
+          <label>Correo electrónico <span class="req">*</span></label>
+          <input name="email" type="email" value="{{ cfg.email }}" required />
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Enlace directo WhatsApp (Comprobantes y Página Web Pública) <span class="req">*</span></label>
+        <input name="whatsapp_url" value="{{ cfg.whatsapp_url }}" required />
+      </div>
+
+      <div class="grid grid-3">
+        <div class="form-group">
+          <label>IVA (%) — Ecuador</label>
+          <input name="iva_porcentaje" type="number" step="0.01" min="0" max="50" value="{{ '%.2f'|format(cfg.iva_porcentaje) }}" />
+        </div>
+        <div class="form-group">
+          <label>Aplicar IVA por defecto</label>
+          <select name="aplicar_iva_por_defecto">
+            <option value="1" {% if cfg.aplicar_iva_por_defecto == 1 %}selected{% endif %}>Sí (Desglosar IVA)</option>
+            <option value="0" {% if cfg.aplicar_iva_por_defecto == 0 %}selected{% endif %}>No (Monto directo)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Moneda</label>
+          <input value="USD ($)" disabled />
+        </div>
+      </div>
+
+      <div class="grid grid-3">
+        <div class="form-group">
+          <label>Tema visual</label>
+          <select name="tema">
+            <option value="claro" {% if cfg.tema == 'claro' %}selected{% endif %}>☀️ Claro</option>
+            <option value="oscuro" {% if cfg.tema == 'oscuro' %}selected{% endif %}>🌙 Oscuro</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Tamaño de letra</label>
+          <select name="tamano_letra">
+            <option value="pequeno" {% if cfg.tamano_letra == 'pequeno' %}selected{% endif %}>Pequeña</option>
+            <option value="normal" {% if cfg.tamano_letra == 'normal' %}selected{% endif %}>Normal</option>
+            <option value="grande" {% if cfg.tamano_letra == 'grande' %}selected{% endif %}>Grande</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Idioma / Language</label>
+          <select name="idioma">
+            <option value="es" {% if cfg.idioma == 'es' %}selected{% endif %}>Español</option>
+            <option value="en" {% if cfg.idioma == 'en' %}selected{% endif %}>English</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid grid-2">
+        <div class="form-group">
+          <label>Frecuencia de respaldo automático</label>
+          <select name="frecuencia_respaldo">
+            <option value="diario" {% if cfg.frecuencia_respaldo == 'diario' %}selected{% endif %}>Diario (cada 1 día)</option>
+            <option value="semanal" {% if cfg.frecuencia_respaldo == 'semanal' %}selected{% endif %}>Semanal (cada 7 días)</option>
+            <option value="quincenal" {% if cfg.frecuencia_respaldo == 'quincenal' %}selected{% endif %}>Cada 15 días</option>
+            <option value="mensual" {% if cfg.frecuencia_respaldo == 'mensual' %}selected{% endif %}>Cada 30 días</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Carpeta externa adicional (Opcional: Drive/USB)</label>
+          <input name="ruta_respaldo_externa" value="{{ cfg.ruta_respaldo_externa or '' }}" placeholder="Ej. D:\RespaldosSoftFix" />
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Google Client ID (Para acceso con Google al pasar a línea)</label>
+        <input name="google_client_id" value="{{ cfg.google_client_id or '' }}" placeholder="xxxx.apps.googleusercontent.com" />
+        <small class="muted">
+          Estado secreto servidor (.env): {% if google_secret_set %}Configurado{% else %}Pendiente en .env{% endif %}
+        </small>
+      </div>
+
+      <div class="form-group">
+        <label>Cláusulas legales del Comprobante de Recepción <span class="req">*</span></label>
+        <textarea name="clausulas_recepcion" rows="6" required>{{ cfg.clausulas_recepcion }}</textarea>
+      </div>
+
+      <div class="form-group">
+        <label>Acerca de {{ cfg.nombre_taller }} (Visible en Configuración y Página Web Pública) <span class="req">*</span></label>
+        <textarea name="acerca_de" rows="4" required>{{ cfg.acerca_de }}</textarea>
+      </div>
+
+      <button type="submit" class="btn btn-primary">💾 Guardar toda la configuración</button>
+    </form>
+  </div>
+
+  <!-- Columna derecha: Logo, Seguridad, Respaldos, Usuarios y Acerca de -->
+  <div>
+    <div class="card">
+      <div class="card-header"><h2 class="card-title">Logotipo del Taller</h2></div>
+      <div class="gap-sm" style="margin-bottom:0.75rem;">
+        {% if cfg.ruta_logo %}
+          <img src="/{{ cfg.ruta_logo }}" alt="Logo actual" style="max-height:70px; border-radius:8px; border:1px solid var(--border); padding:4px;" />
+        {% else %}
+          <span class="muted">Aún no has subido un logotipo personalizado.</span>
+        {% endif %}
+      </div>
+      <form method="post" action="/configuracion/logo" enctype="multipart/form-data" class="gap-sm">
+        <input type="file" name="logo" accept="image/*" required style="max-width:260px;" />
+        <button type="submit" class="btn btn-primary btn-sm">Subir logo</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><h2 class="card-title">Cambiar mi Contraseña</h2></div>
+      <form method="post" action="/auth/change-password">
+        <div class="grid grid-2">
+          <div class="form-group">
+            <label>Contraseña actual</label>
+            <input name="current_password" type="password" required />
+          </div>
+          <div class="form-group">
+            <label>Nueva contraseña (mín. 6)</label>
+            <input name="new_password" type="password" minlength="6" required />
+          </div>
+        </div>
+        <button type="submit" class="btn btn-sm">🔐 Actualizar contraseña</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">Respaldos de Base de Datos</h2>
+        <form method="post" action="/configuracion/respaldo-manual">
+          <button type="submit" class="btn btn-success btn-sm">📦 Respaldar ahora</button>
+        </form>
+      </div>
+      <p class="muted" style="font-size:0.84rem; margin-top:0;">
+        Último respaldo: <strong>{{ cfg.ultimo_respaldo_en or 'Pendiente' }}</strong> · Frecuencia: <strong>{{ cfg.frecuencia_respaldo }}</strong>
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Archivo</th><th>Tipo</th><th>Tamaño</th><th>Fecha</th><th></th></tr></thead>
+          <tbody>
+            {% for b in backups %}
+              <tr>
+                <td><code>{{ b.ruta_archivo.split('/')[-1] }}</code></td>
+                <td>{{ b.tipo }}</td>
+                <td>{{ (b.tamano_bytes / 1024)|round(1) }} KB</td>
+                <td>{{ b.creado_en }}</td>
+                <td><a class="btn btn-xs" href="/configuracion/descargar-respaldo?archivo={{ b.ruta_archivo.split('/')[-1] }}">⬇</a></td>
+              </tr>
+            {% else %}
+              <tr><td colspan="5" class="muted">Sin respaldos registrados aún.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><h2 class="card-title">Usuarios del Sistema</h2></div>
+      <div class="table-wrap" style="margin-bottom:0.85rem;">
+        <table>
+          <thead><tr><th>Nombre</th><th>Usuario</th><th>Rol</th></tr></thead>
+          <tbody>
+            {% for u in usuarios %}
+              <tr><td>{{ u.nombre }}</td><td><code>{{ u.username }}</code></td><td>{{ u.rol }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <form method="post" action="/configuracion/usuarios">
+        <div class="grid grid-2">
+          <div class="form-group"><label>Nombre</label><input name="nombre" required /></div>
+          <div class="form-group"><label>Usuario</label><input name="username" required /></div>
+          <div class="form-group"><label>Correo (para Google OAuth)</label><input name="email" type="email" /></div>
+          <div class="form-group"><label>Rol</label>
+            <select name="rol">
+              <option value="tecnico">Técnico</option>
+              <option value="recepcion">Recepción</option>
+              <option value="admin">Administrador</option>
+            </select>
+          </div>
+          <div class="form-group"><label>Contraseña inicial</label><input name="password" type="password" minlength="6" required /></div>
+        </div>
+        <button type="submit" class="btn btn-sm">➕ Agregar usuario</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><h2 class="card-title">Acerca de {{ cfg.nombre_taller }} & Cláusulas</h2></div>
+      <p style="white-space:pre-line; font-size:0.9rem;">{{ cfg.acerca_de }}</p>
+      <hr style="border:none; border-top:1px solid var(--border); margin:0.75rem 0;" />
+      <strong style="font-size:0.85rem;">Términos de recepción vigentes:</strong>
+      <p class="muted" style="white-space:pre-line; font-size:0.82rem; margin-top:0.35rem;">{{ cfg.clausulas_recepcion }}</p>
+    </div>
+  </div>
+</div>
+{% endblock %}

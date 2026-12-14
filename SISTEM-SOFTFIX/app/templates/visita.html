@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="{{ cfg.idioma or 'es' }}"
+      data-theme="{{ cfg.tema or 'claro' }}"
+      data-font="{{ cfg.tamano_letra or 'normal' }}">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{ cfg.nombre_taller or 'SoftFix' }} — Servicio Técnico en Loja, Ecuador</title>
+  <link rel="stylesheet" href="/static/css/app.css" />
+  <style>
+    .hero {
+      background: linear-gradient(135deg, #0f172a 0%, #1d4ed8 100%);
+      color: #fff;
+      padding: 2.5rem 1.25rem;
+      text-align: center;
+    }
+    .hero-inner { max-width: 920px; margin: 0 auto; }
+    .container { max-width: 980px; margin: 0 auto; padding: 1.4rem 1.25rem 3rem; }
+    .wa-btn {
+      display: inline-flex; align-items: center; gap: 0.5rem;
+      background: #16a34a; color: #fff; padding: 0.78rem 1.35rem;
+      border-radius: 999px; font-weight: 700; font-size: 1rem;
+      box-shadow: 0 4px 12px rgba(22, 163, 74, 0.35);
+    }
+    .wa-btn:hover { background: #15803d; text-decoration: none; color: #fff; }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div class="hero-inner">
+      <div style="display:flex; justify-content:flex-end; margin-bottom:0.75rem;">
+        {% if user %}
+          <a href="/panel" class="btn btn-sm" style="background:rgba(255,255,255,0.14); color:#fff; border-color:rgba(255,255,255,0.28);">📋 Ir al Panel Taller</a>
+        {% else %}
+          <a href="/login" class="btn btn-sm" style="background:rgba(255,255,255,0.14); color:#fff; border-color:rgba(255,255,255,0.28);">🔐 Acceso Taller</a>
+        {% endif %}
+      </div>
+      <div style="display:flex; justify-content:center; align-items:center; gap:0.85rem; margin-bottom:0.85rem;">
+        {% if cfg.ruta_logo %}
+          <img src="/{{ cfg.ruta_logo }}" alt="{{ cfg.nombre_taller }}" style="height:58px; border-radius:10px; background:#fff; padding:4px;" />
+        {% else %}
+          <div class="brand-badge" style="width:52px; height:52px; font-size:1.35rem;">SF</div>
+        {% endif %}
+        <div style="text-align:left;">
+          <h1 style="margin:0; font-size:1.95rem;">{{ cfg.nombre_taller or 'SoftFix' }}</h1>
+          <div style="opacity:0.9;">📍 {{ cfg.direccion or 'El Rosal, Loja, Ecuador' }}</div>
+        </div>
+      </div>
+
+      <p style="max-width:680px; margin:0 auto 1.3rem auto; opacity:0.92; font-size:1.02rem;">
+        Especialistas en reparación y mantenimiento de laptops, computadoras de escritorio (CPU), monitores, impresoras y periféricos con diagnóstico transparente y garantía.
+      </p>
+
+      <a href="{{ cfg.whatsapp_url }}" target="_blank" rel="noopener" class="wa-btn">
+        💬 Consultar por WhatsApp ({{ cfg.telefono_whatsapp }})
+      </a>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Consulta de Orden para Clientes -->
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">🔍 Consulta el Estado de tu Reparación</h2>
+      </div>
+      <form method="get" action="/" class="grid grid-3" style="align-items:end;">
+        <div class="form-group" style="margin-bottom:0;">
+          <label>Código de Orden</label>
+          <input name="codigo" value="{{ codigo_buscado }}" placeholder="Ej. ORD-0001" required />
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+          <label>Últimos 4 dígitos de tu teléfono (verificación)</label>
+          <input name="telefono" value="{{ telefono_buscado }}" placeholder="Ej. 5598" maxlength="12" required />
+        </div>
+        <div>
+          <button type="submit" class="btn btn-primary" style="width:100%;">Consultar estado</button>
+        </div>
+      </form>
+
+      {% if consulta_error %}
+        <div class="alert alert-error" style="margin-top:0.9rem; margin-bottom:0;">{{ consulta_error }}</div>
+      {% endif %}
+
+      {% if orden_consulta %}
+        <div class="alert alert-info" style="margin-top:0.9rem; margin-bottom:0;">
+          <div class="flex-between">
+            <div>
+              <strong style="font-size:1.05rem;">{{ orden_consulta.codigo }}</strong> —
+              {{ orden_consulta.tipo_dispositivo }} {{ orden_consulta.marca }} {{ orden_consulta.modelo }}
+            </div>
+            <span class="badge badge-reparacion" style="font-size:0.88rem;">{{ orden_consulta.estado }}</span>
+          </div>
+          <div style="margin-top:0.5rem; font-size:0.9rem;">
+            Ingreso: {{ orden_consulta.fecha_ingreso }}
+            {% if orden_consulta.fecha_entrega %} · Entregado: {{ orden_consulta.fecha_entrega }}{% endif %}<br />
+            {% if orden_consulta.diagnostico_tecnico %}
+              <strong>Detalle técnico:</strong> {{ orden_consulta.diagnostico_tecnico }}<br />
+            {% endif %}
+            {% if orden_consulta.proceso_realizado %}
+              <strong>Proceso realizado:</strong> {{ orden_consulta.proceso_realizado }}<br />
+            {% endif %}
+            <strong>Total:</strong> ${{ '%.2f'|format(orden_consulta.total) }} ·
+            <strong>Abonado:</strong> ${{ '%.2f'|format(orden_consulta.total_pagado) }} ·
+            <strong>Saldo pendiente:</strong> ${{ '%.2f'|format(orden_consulta.saldo_pendiente) }}
+          </div>
+        </div>
+      {% endif %}
+    </div>
+
+    <!-- Servicios -->
+    <div class="grid grid-3">
+      <div class="card">
+        <h3 style="margin-top:0;">💻 Laptops y Todo-en-Uno</h3>
+        <p class="muted" style="font-size:0.9rem;">Cambio de pantallas, baterías, teclados, bisagras, optimización con SSD y memoria RAM, mantenimiento térmico y limpieza interna.</p>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0;">🖥️ PCs / CPU y Monitores</h3>
+        <p class="muted" style="font-size:0.9rem;">Diagnóstico de fuentes, placas base, formateo y respaldo seguro, actualización de hardware y reparación de monitores.</p>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0;">🖨️ Impresoras y Periféricos</h3>
+        <p class="muted" style="font-size:0.9rem;">Mantenimiento de impresoras de sistema continuo, destape de cabezales, rodillos, reseteo de almohadillas y revisión de periféricos.</p>
+      </div>
+    </div>
+
+    <!-- Acerca de y Contacto -->
+    <div class="card">
+      <div class="card-header"><h2 class="card-title">Acerca de {{ cfg.nombre_taller }}</h2></div>
+      <p style="white-space:pre-line;">{{ cfg.acerca_de }}</p>
+      <div class="flex-between" style="margin-top:0.85rem; padding-top:0.75rem; border-top:1px solid var(--border); font-size:0.9rem;">
+        <div>
+          📍 <strong>Dirección:</strong> {{ cfg.direccion }}<br />
+          📧 <strong>Correo:</strong> <a href="mailto:{{ cfg.email }}">{{ cfg.email }}</a>
+        </div>
+        <div class="gap-sm">
+          <a href="{{ cfg.whatsapp_url }}" target="_blank" class="btn btn-success btn-sm">💬 Escribir por WhatsApp</a>
+          {% if user %}
+            <a href="/panel" class="btn btn-sm">📋 Ir al Panel Taller</a>
+          {% else %}
+            <a href="/login" class="btn btn-sm">🔐 Acceso Taller</a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

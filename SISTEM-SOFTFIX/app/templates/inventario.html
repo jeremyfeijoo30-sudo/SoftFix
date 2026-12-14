@@ -1,0 +1,247 @@
+{% extends "base.html" %}
+{% block title %}Inventario / Guía de repuestos — {{ cfg.nombre_taller }}{% endblock %}
+{% block page_title %}🧰 Inventario / Guía de repuestos{% endblock %}
+
+{% block content %}
+{% if ok %}<div class="alert alert-ok">{{ ok }}</div>{% endif %}
+{% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
+
+{% if stock_bajo_count > 0 %}
+  <div class="alert alert-warn">
+    ⚠️ Tienes <strong>{{ stock_bajo_count }}</strong> repuesto(s) con stock bajo o agotado.
+    <a href="/inventario?solo_bajo=1" style="margin-left:0.5rem;">Ver solo stock bajo</a>
+  </div>
+{% endif %}
+
+<div class="grid grid-2">
+  <!-- Registrar nuevo repuesto -->
+  <div class="card">
+    <div class="card-header"><h2 class="card-title">➕ Nuevo Repuesto / Insumo en Catálogo</h2></div>
+    <form method="post" action="/inventario/repuestos/crear" enctype="multipart/form-data">
+      <div class="grid grid-3">
+        <div class="form-group"><label>SKU / Código <span class="req">*</span></label><input name="sku" required placeholder="SSD-240-KIN" /></div>
+        <div class="form-group"><label>Categoría <span class="req">*</span></label>
+          <select name="categoria" required>
+            {% for c in categorias %}<option value="{{ c }}">{{ c }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="form-group"><label>Foto referencial</label><input name="foto" type="file" accept="image/*" /></div>
+      </div>
+      <div class="grid grid-2">
+        <div class="form-group"><label>Nombre del repuesto <span class="req">*</span></label><input name="nombre" required placeholder="SSD Kingston 240GB SATA" /></div>
+        <div class="form-group"><label>Compatibilidad</label><input name="compatibilidad" placeholder="Laptops y PC SATA 2.5" /></div>
+      </div>
+      <div class="grid grid-4">
+        <div class="form-group"><label>Stock inicial <span class="req">*</span></label><input name="stock_actual" type="number" min="0" value="0" required /></div>
+        <div class="form-group"><label>Stock mínimo <span class="req">*</span></label><input name="stock_minimo" type="number" min="0" value="1" required /></div>
+        <div class="form-group"><label>Costo ($ USD) <span class="req">*</span></label><input name="precio_costo" type="number" step="0.01" min="0" value="0.00" required /></div>
+        <div class="form-group"><label>PVP ($ USD) <span class="req">*</span></label><input name="precio_venta" type="number" step="0.01" min="0" value="0.00" required /></div>
+      </div>
+      <button type="submit" class="btn btn-primary btn-sm">💾 Guardar en catálogo</button>
+    </form>
+  </div>
+
+  <!-- Venta directa rápida -->
+  <div class="card">
+    <div class="card-header"><h2 class="card-title">🛒 Venta Directa de Repuesto / Accesorio</h2></div>
+    <p class="muted" style="font-size:0.84rem; margin-top:0;">
+      Descuenta automáticamente el stock y registra el ingreso en Caja.
+    </p>
+    <form method="post" action="/inventario/venta-directa">
+      <div class="form-group">
+        <label>Producto en stock</label>
+        <select name="repuesto_id" required>
+          <option value="">-- Seleccionar --</option>
+          {% for r in repuestos %}
+            <option value="{{ r.id }}" {% if r.stock_actual <= 0 %}disabled{% endif %}>
+              {{ r.sku }} · {{ r.nombre }} (Disp: {{ r.stock_actual }} · ${{ '%.2f'|format(r.precio_venta) }})
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="grid grid-3">
+        <div class="form-group"><label>Cantidad</label><input name="cantidad" type="number" min="1" value="1" required /></div>
+        <div class="form-group"><label>Método de pago</label>
+          <select name="metodo_pago">
+            {% for m in metodos %}<option value="{{ m }}">{{ m }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="form-group"><label>¿IVA {{ '%.0f'|format(cfg.iva_porcentaje) }}%?</label>
+          <select name="incluye_iva">
+            <option value="1" {% if cfg.aplicar_iva_por_defecto == 1 %}selected{% endif %}>Sí</option>
+            <option value="0" {% if cfg.aplicar_iva_por_defecto == 0 %}selected{% endif %}>No</option>
+          </select>
+        </div>
+      </div>
+      <button type="submit" class="btn btn-success btn-sm">💵 Cobrar venta directa</button>
+    </form>
+  </div>
+</div>
+
+<!-- Tabla de Catálogo -->
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">📦 Catálogo de Inventario</h2>
+    <form method="get" action="/inventario" class="gap-sm">
+      <input name="q" value="{{ q }}" placeholder="Buscar SKU o nombre..." style="width:200px;" />
+      <select name="categoria" style="width:170px;">
+        <option value="">Todas las categorías</option>
+        {% for c in categorias %}<option value="{{ c }}" {% if categoria_filtro == c %}selected{% endif %}>{{ c }}</option>{% endfor %}
+      </select>
+      <button type="submit" class="btn btn-sm">Filtrar</button>
+      {% if q or categoria_filtro or solo_bajo %}<a href="/inventario" class="btn btn-xs">Ver todo</a>{% endif %}
+    </form>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Foto</th><th>SKU</th><th>Nombre / Compatibilidad</th><th>Categoría</th>
+          <th class="text-right">Stock</th><th class="text-right">Costo</th><th class="text-right">PVP</th><th>Entrada / Salida rápida</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in repuestos %}
+          <tr>
+            <td>
+              {% if r.ruta_imagen %}
+                <img src="/{{ r.ruta_imagen }}" class="thumb-sm" style="cursor:pointer;" onclick="openImageZoom('/{{ r.ruta_imagen }}', '{{ r.nombre }}')" />
+              {% else %}
+                <div class="thumb-sm"></div>
+              {% endif %}
+            </td>
+            <td><code>{{ r.sku }}</code></td>
+            <td><strong>{{ r.nombre }}</strong><br /><span class="muted" style="font-size:0.8rem;">{{ r.compatibilidad }}</span></td>
+            <td>{{ r.categoria }}</td>
+            <td class="text-right">
+              {% if r.stock_actual <= r.stock_minimo %}
+                <span class="badge badge-sin">{{ r.stock_actual }} (Mín: {{ r.stock_minimo }})</span>
+              {% else %}
+                <span class="badge badge-listo">{{ r.stock_actual }}</span>
+              {% endif %}
+            </td>
+            <td class="text-right">${{ '%.2f'|format(r.precio_costo) }}</td>
+            <td class="text-right"><strong>${{ '%.2f'|format(r.precio_venta) }}</strong></td>
+            <td>
+              <form method="post" action="/inventario/repuestos/{{ r.id }}/movimiento" class="gap-sm">
+                <select name="tipo" style="width:110px;">
+                  <option value="entrada">+ Entrada</option>
+                  <option value="salida_manual">- Salida</option>
+                </select>
+                <input name="cantidad" type="number" min="1" value="1" style="width:65px;" required />
+                <input name="motivo" placeholder="Motivo / compra" style="width:125px;" />
+                <button type="submit" class="btn btn-xs btn-primary">OK</button>
+              </form>
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="8" class="muted" style="text-align:center; padding:1.2rem;">Aún no tienes stock propio registrado. Puedes usar la Guía de Loja abajo mientras adquieres repuestos bajo pedido.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Últimos movimientos -->
+<div class="card">
+  <div class="card-header"><h2 class="card-title">🔄 Últimos Movimientos de Inventario</h2></div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Fecha</th><th>SKU</th><th>Repuesto</th><th>Tipo</th><th>Cant.</th><th>Motivo</th></tr></thead>
+      <tbody>
+        {% for m in movimientos %}
+          <tr>
+            <td style="font-size:0.8rem;">{{ m.creado_en }}</td>
+            <td><code>{{ m.sku }}</code></td>
+            <td>{{ m.repuesto_nombre }}</td>
+            <td>{{ m.tipo }}</td>
+            <td><strong>{{ m.cantidad }}</strong></td>
+            <td>{{ m.motivo }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="6" class="muted">Sin movimientos registrados aún.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Guía de Proveedores y Precios Referenciales en Loja, Ecuador -->
+<div id="guia-loja" class="card">
+  <div class="card-header">
+    <h2 class="card-title">📍 Guía de Proveedores y Precios Referenciales en Loja, Ecuador</h2>
+    <span class="muted" style="font-size:0.8rem;">Para compras bajo pedido cuando no hay stock propio</span>
+  </div>
+
+  <div class="grid grid-2" style="margin-bottom:1rem;">
+    <div>
+      <h3 style="margin-top:0; font-size:0.95rem;">Tiendas Locales en Loja e Importadores con Envío</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Tienda / Distribuidor</th><th>Contacto / Dirección</th><th>Especialidad</th></tr></thead>
+          <tbody>
+            {% for p in proveedores %}
+              <tr>
+                <td><strong>{{ p.nombre_tienda }}</strong><br /><span class="muted" style="font-size:0.78rem;">{{ p.horario }}</span></td>
+                <td style="font-size:0.82rem;">{{ p.direccion }}<br />{% if p.telefono %}Tel: {{ p.telefono }}{% endif %} {% if p.whatsapp %}· WA: {{ p.whatsapp }}{% endif %}</td>
+                <td style="font-size:0.82rem;">{{ p.especialidad }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div>
+      <h3 style="margin-top:0; font-size:0.95rem;">Agregar nuevo proveedor en Loja</h3>
+      <form method="post" action="/inventario/proveedores-loja/crear">
+        <div class="grid grid-2">
+          <div class="form-group"><label>Nombre tienda <span class="req">*</span></label><input name="nombre_tienda" required /></div>
+          <div class="form-group"><label>Dirección</label><input name="direccion" placeholder="Ej. Av. Universitaria, Loja" /></div>
+          <div class="form-group"><label>Teléfono / WhatsApp</label><input name="telefono" /></div>
+          <div class="form-group"><label>Especialidad</label><input name="especialidad" placeholder="Pantallas, tintas, SSD..." /></div>
+        </div>
+        <button type="submit" class="btn btn-sm">➕ Guardar proveedor</button>
+      </form>
+    </div>
+  </div>
+
+  <h3 style="font-size:0.95rem;">Rangos de Precios Referenciales (USD)</h3>
+  <div class="table-wrap" style="margin-bottom:1rem;">
+    <table>
+      <thead><tr><th>Categoría</th><th>Repuesto</th><th>Especificación</th><th class="text-right">Rango USD</th><th>Referencia</th></tr></thead>
+      <tbody>
+        {% for pr in precios_loja %}
+          <tr>
+            <td><span class="badge badge-recibido">{{ pr.categoria }}</span></td>
+            <td><strong>{{ pr.nombre_repuesto }}</strong></td>
+            <td style="font-size:0.82rem;">{{ pr.especificacion }}</td>
+            <td class="text-right"><strong>${{ '%.2f'|format(pr.precio_min_usd) }} – ${{ '%.2f'|format(pr.precio_max_usd) }}</strong></td>
+            <td style="font-size:0.8rem;" class="muted">{{ pr.nombre_tienda or 'Mercado Ecuador' }} · {{ pr.fuente_nota }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <form method="post" action="/inventario/precios-loja/crear">
+    <strong style="font-size:0.86rem; display:block; margin-bottom:0.45rem;">➕ Registrar nueva cotización referencial en Loja</strong>
+    <div class="grid grid-4">
+      <div class="form-group"><label>Categoría</label>
+        <select name="categoria">{% for c in categorias %}<option value="{{ c }}">{{ c }}</option>{% endfor %}</select>
+      </div>
+      <div class="form-group"><label>Repuesto</label><input name="nombre_repuesto" required placeholder="Ej. Cabezal Epson L3110" /></div>
+      <div class="form-group"><label>Mín ($ USD)</label><input name="precio_min_usd" type="number" step="0.01" min="0" required /></div>
+      <div class="form-group"><label>Máx ($ USD)</label><input name="precio_max_usd" type="number" step="0.01" min="0" required /></div>
+    </div>
+    <div class="grid grid-3">
+      <div class="form-group"><label>Especificación</label><input name="especificacion" /></div>
+      <div class="form-group"><label>Tienda sugerida</label>
+        <select name="proveedor_id"><option value="">-- General --</option>{% for p in proveedores %}<option value="{{ p.id }}">{{ p.nombre_tienda }}</option>{% endfor %}</select>
+      </div>
+      <div class="form-group"><label>Nota</label><input name="fuente_nota" placeholder="Con/sin instalación..." /></div>
+    </div>
+    <button type="submit" class="btn btn-sm">💾 Guardar precio referencial</button>
+  </form>
+</div>
+{% endblock %}

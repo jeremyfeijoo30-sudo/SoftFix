@@ -1,0 +1,396 @@
+{% extends "base.html" %}
+{% block title %}Orden {{ orden.codigo }} — {{ cfg.nombre_taller }}{% endblock %}
+{% block page_title %}🔧 Ficha de Orden {{ orden.codigo }}{% endblock %}
+
+{% block topbar_actions %}
+  <a href="/ordenes/{{ orden.id }}/imprimir?formato=a4" target="_blank" class="btn btn-sm">🖨 Imprimir A4</a>
+  <a href="/ordenes/{{ orden.id }}/pdf?formato=a4" class="btn btn-primary btn-sm">📄 PDF A4</a>
+  <a href="/ordenes/{{ orden.id }}/imprimir?formato=ticket" target="_blank" class="btn btn-sm">🧾 Ticket 80mm</a>
+  <a href="/ordenes/{{ orden.id }}/pdf?formato=ticket" class="btn btn-sm">📄 PDF Ticket</a>
+{% endblock %}
+
+{% block content %}
+{% if recien_creada %}
+  <div class="alert alert-ok">
+    ✅ <strong>¡Orden {{ orden.codigo }} registrada con éxito!</strong> Ya puedes imprimir o descargar el comprobante de recepción para entregar al cliente.
+  </div>
+{% endif %}
+{% if ok %}<div class="alert alert-ok">{{ ok }}</div>{% endif %}
+{% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
+
+<!-- Resumen Superior -->
+<div class="grid grid-4" style="margin-bottom:1rem;">
+  <div class="kpi-card">
+    <div class="kpi-label">Estado Actual</div>
+    <div style="margin-top:0.35rem;">
+      <span class="badge {% if orden.estado == 'Recibido' %}badge-recibido{% elif orden.estado == 'En Diagnóstico' %}badge-diagnostico{% elif orden.estado == 'Esperando Repuesto' %}badge-esperando{% elif orden.estado == 'En Reparación' %}badge-reparacion{% elif orden.estado == 'Listo para Entrega' %}badge-listo{% elif orden.estado == 'Entregado' %}badge-entregado{% else %}badge-sin{% endif %}" style="font-size:0.9rem;">
+        {{ orden.estado }}
+      </span>
+      {% if orden.prioridad == 'Urgente' %}
+        <span class="badge badge-urgente">URGENTE</span>
+      {% endif %}
+    </div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Mano de Obra / Repuestos</div>
+    <div class="kpi-value" style="font-size:1.15rem;">
+      ${{ '%.2f'|format(orden.mano_obra) }} <span class="muted" style="font-weight:400;">+</span> ${{ '%.2f'|format(orden.total_repuestos) }}
+    </div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Total Orden {% if orden.incluye_iva %}(inc. IVA {{ '%.0f'|format(orden.iva_porcentaje) }}%){% endif %}</div>
+    <div class="kpi-value" style="color:var(--primary);">${{ '%.2f'|format(orden.total) }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Saldo Pendiente (Pagado: ${{ '%.2f'|format(orden.total_pagado) }})</div>
+    <div class="kpi-value" style="color:{% if orden.saldo_pendiente > 0 %}var(--danger){% else %}var(--success){% endif %};">
+      ${{ '%.2f'|format(orden.saldo_pendiente) }}
+    </div>
+  </div>
+</div>
+
+<div class="grid grid-2">
+  <!-- Galería Fotográfica -->
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">📸 Evidencia Fotográfica (Clic para ampliar)</h2>
+      <span class="muted" style="font-size:0.8rem;">{{ imagenes|length }} foto(s)</span>
+    </div>
+    <div class="gallery-grid" style="margin-bottom:0.9rem;">
+      {% for img in imagenes %}
+        <div class="gallery-item">
+          <img src="/{{ img.ruta_miniatura }}" alt="{{ img.descripcion }}" onclick="openImageZoom('/{{ img.ruta_relativa }}', '{{ orden.codigo }} — {{ img.etapa|upper }}')" />
+          <div class="gallery-meta">
+            <span>{{ img.etapa }}</span>
+            <div class="gap-sm" style="gap:0.25rem;">
+              <button type="button" class="btn btn-xs" onclick="openImageZoom('/{{ img.ruta_relativa }}', '{{ orden.codigo }} — {{ img.etapa|upper }}')">🔍</button>
+              <form method="post" action="/ordenes/{{ orden.id }}/fotos/{{ img.id }}/eliminar" style="display:inline;" onsubmit="return confirm('¿Eliminar esta fotografía de la orden?')">
+                <button type="submit" class="btn btn-xs btn-danger" title="Eliminar fotografía">🗑️</button>
+              </form>
+            </div>
+          </div>
+        </div>
+      {% else %}
+        <p class="muted">Sin fotografías cargadas.</p>
+      {% endfor %}
+    </div>
+
+    <form method="post" action="/ordenes/{{ orden.id }}/fotos" enctype="multipart/form-data">
+      <div class="grid grid-3">
+        <div class="form-group">
+          <label>Etapa</label>
+          <select name="etapa">
+            <option value="diagnostico">Diagnóstico</option>
+            <option value="reparado">Equipo Reparado</option>
+            <option value="recepcion">Recepción</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Nota breve</label>
+          <input name="descripcion" placeholder="Ej. Placa limpia, pantalla probada" />
+        </div>
+        <div class="form-group">
+          <label>Subir fotos</label>
+          <input name="fotos" type="file" accept="image/*" multiple required />
+        </div>
+      </div>
+      <button type="submit" class="btn btn-sm">➕ Agregar fotos a la orden</button>
+    </form>
+  </div>
+
+  <!-- Cobro y Caja -->
+  <div class="card">
+    <div class="card-header">
+      <h2 class="card-title">💵 Cobro y Movimientos en Caja</h2>
+      <a href="{{ cfg.whatsapp_url }}" target="_blank" class="btn btn-xs btn-success">💬 WhatsApp Taller</a>
+    </div>
+
+    <form method="post" action="/ordenes/{{ orden.id }}/cobrar" style="margin-bottom:0.9rem;">
+      <div class="grid grid-3">
+        <div class="form-group">
+          <label>Monto a cobrar ($ USD)</label>
+          <input name="monto" type="number" step="0.01" min="0.01" value="{{ '%.2f'|format(orden.saldo_pendiente if orden.saldo_pendiente > 0 else 0) }}" required />
+        </div>
+        <div class="form-group">
+          <label>Método de pago</label>
+          <select name="metodo_pago">
+            {% for m in metodos %}
+              <option value="{{ m }}">{{ m }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Concepto</label>
+          <input name="concepto" value="Pago saldo orden" required />
+        </div>
+      </div>
+      <div class="flex-between">
+        <label style="display:flex; align-items:center; gap:0.4rem; font-weight:500;">
+          <input type="checkbox" name="marcar_entregado" value="1" style="width:auto;" {% if orden.estado == 'Listo para Entrega' %}checked{% endif %} />
+          Marcar orden como Entregada al cobrar
+        </label>
+        <button type="submit" class="btn btn-success btn-sm">💰 Registrar cobro en caja</button>
+      </div>
+    </form>
+
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Fecha</th><th>Tipo</th><th>Método</th><th class="text-right">Monto</th></tr></thead>
+        <tbody>
+          {% for p in pagos %}
+            <tr>
+              <td style="font-size:0.8rem;">{{ p.creado_en }}</td>
+              <td>{{ p.tipo }}</td>
+              <td>{{ p.metodo_pago }}</td>
+              <td class="text-right" style="color:{% if p.tipo == 'reembolso' %}var(--danger){% else %}var(--success){% endif %};">
+                <strong>{% if p.tipo == 'reembolso' %}-{% endif %}${{ '%.2f'|format(p.monto) }}</strong>
+              </td>
+            </tr>
+          {% else %}
+            <tr><td colspan="4" class="muted">Sin pagos registrados aún.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Repuestos usados en la orden -->
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">🧩 Repuestos e Insumos Asignados a {{ orden.codigo }}</h2>
+    <a href="/inventario#guia-loja" target="_blank" class="btn btn-xs">📍 Ver guía de repuestos en Loja</a>
+  </div>
+
+  <div class="grid grid-2" style="margin-bottom:0.9rem;">
+    <!-- Desde Inventario propio -->
+    <form method="post" action="/ordenes/{{ orden.id }}/repuestos/agregar" style="padding:0.75rem; border:1px solid var(--border); border-radius:8px;">
+      <strong style="font-size:0.88rem; display:block; margin-bottom:0.5rem;">Opción A: Seleccionar de mi Inventario</strong>
+      <div class="grid grid-2">
+        <div class="form-group">
+          <label>Repuesto</label>
+          <select name="repuesto_id" required>
+            <option value="">-- Elegir repuesto en stock --</option>
+            {% for r in catalogo_repuestos %}
+              <option value="{{ r.id }}" {% if r.stock_actual <= 0 %}disabled{% endif %}>
+                {{ r.sku }} · {{ r.nombre }} (Stock: {{ r.stock_actual }} · ${{ '%.2f'|format(r.precio_venta) }})
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Cantidad</label>
+          <input name="cantidad" type="number" min="1" value="1" required />
+        </div>
+      </div>
+      <button type="submit" class="btn btn-primary btn-sm">➕ Asignar del inventario</button>
+    </form>
+
+    <!-- Compra externa puntual en Loja -->
+    <form method="post" action="/ordenes/{{ orden.id }}/repuestos/agregar" style="padding:0.75rem; border:1px solid var(--border); border-radius:8px;">
+      <strong style="font-size:0.88rem; display:block; margin-bottom:0.5rem;">Opción B: Repuesto comprado bajo pedido (Sin stock previo)</strong>
+      <div class="grid grid-2">
+        <div class="form-group">
+          <label>Descripción del repuesto</label>
+          <input name="descripcion_manual" required placeholder="Ej. Pantalla 15.6 FHD 30p" />
+        </div>
+        <div class="form-group">
+          <label>Proveedor (Loja / Ecuador)</label>
+          <select name="proveedor_id">
+            <option value="">-- Opcional --</option>
+            {% for p in proveedores_loja %}
+              <option value="{{ p.id }}">{{ p.nombre_tienda }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <div class="grid grid-3">
+        <div class="form-group"><label>Cant.</label><input name="cantidad" type="number" min="1" value="1" required /></div>
+        <div class="form-group"><label>Costo ($)</label><input name="precio_costo_manual" type="number" step="0.01" min="0" value="0.00" /></div>
+        <div class="form-group"><label>Precio Cliente ($)</label><input name="precio_venta_manual" type="number" step="0.01" min="0" value="0.00" required /></div>
+      </div>
+      <button type="submit" class="btn btn-sm">➕ Agregar repuesto bajo pedido</button>
+    </form>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Descripción</th><th>Origen</th><th>Cant.</th><th class="text-right">P. Unit</th><th class="text-right">Subtotal</th><th>Estado</th><th></th></tr></thead>
+      <tbody>
+        {% for r in repuestos_usados %}
+          <tr style="{% if r.devuelto %}opacity:0.55; text-decoration:line-through;{% endif %}">
+            <td>{{ r.descripcion }} {% if r.sku %}<code>{{ r.sku }}</code>{% endif %}</td>
+            <td>{% if r.repuesto_id %}Inventario propio{% else %}{{ r.proveedor_nombre or 'Bajo pedido' }}{% endif %}</td>
+            <td>{{ r.cantidad }}</td>
+            <td class="text-right">${{ '%.2f'|format(r.precio_venta_unitario) }}</td>
+            <td class="text-right"><strong>${{ '%.2f'|format(r.subtotal) }}</strong></td>
+            <td>{% if r.devuelto %}Devuelto al stock{% else %}Aplicado{% endif %}</td>
+            <td class="text-right">
+              {% if not r.devuelto %}
+                <form method="post" action="/ordenes/{{ orden.id }}/repuestos/{{ r.id }}/devolver" style="display:inline;">
+                  <button type="submit" class="btn btn-xs btn-warning" onclick="return confirm('¿Retirar este repuesto de la orden y devolverlo al stock si pertenece al inventario?')">↩ Retirar</button>
+                </form>
+              {% endif %}
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="7" class="muted">No hay repuestos asignados a esta orden.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Formulario Editable Completo de la Orden -->
+<div class="card">
+  <div class="card-header">
+    <h2 class="card-title">✏️ Editar Datos, Diagnóstico, Mano de Obra y Estado</h2>
+    <span class="muted" style="font-size:0.8rem;">Ingreso: {{ orden.fecha_ingreso }}</span>
+  </div>
+  <form method="post" action="/ordenes/{{ orden.id }}/editar">
+    <div class="grid grid-4">
+      <div class="form-group"><label>Cliente</label><input name="cliente_nombre" value="{{ orden.cliente_nombre }}" required /></div>
+      <div class="form-group"><label>Teléfono</label><input name="cliente_telefono" value="{{ orden.cliente_telefono }}" required /></div>
+      <div class="form-group"><label>Cédula/RUC</label><input name="cliente_documento" value="{{ orden.cliente_documento or '' }}" /></div>
+      <div class="form-group"><label>Correo</label><input name="cliente_email" value="{{ orden.cliente_email or '' }}" /></div>
+    </div>
+
+    <div class="grid grid-4">
+      <div class="form-group"><label>Tipo</label>
+        <select name="tipo_dispositivo">
+          {% for tp in tipos %}
+            <option value="{{ tp }}" {% if orden.tipo_dispositivo == tp %}selected{% endif %}>{{ tp }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group"><label>Marca</label><input name="marca" value="{{ orden.marca }}" required /></div>
+      <div class="form-group"><label>Modelo</label><input name="modelo" value="{{ orden.modelo }}" required /></div>
+      <div class="form-group"><label>Serie</label><input name="numero_serie" value="{{ orden.numero_serie }}" required /></div>
+    </div>
+
+    <div class="grid grid-3">
+      <div class="form-group"><label>Accesorios</label><input name="accesorios" value="{{ orden.accesorios or '' }}" /></div>
+      <div class="form-group">
+        <label>PIN / Contraseña del equipo</label>
+        <div class="input-row">
+          <input id="edit_pin" name="pin_contrasena" type="password" value="{{ orden.pin_contrasena or '' }}" />
+          <button type="button" class="btn btn-sm" onclick="togglePinVisibility('edit_pin', this)">👁 Ver</button>
+        </div>
+      </div>
+      <div class="form-group"><label>Técnico</label>
+        <select name="tecnico_id">
+          {% for tec in tecnicos %}
+            <option value="{{ tec.id }}" {% if orden.tecnico_id == tec.id %}selected{% endif %}>{{ tec.nombre }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+
+    <div class="grid grid-2">
+      <div class="form-group"><label>Falla reportada</label><textarea name="falla_reportada" rows="2" required>{{ orden.falla_reportada }}</textarea></div>
+      <div class="form-group"><label>Estado físico al recibir</label><textarea name="estado_fisico" rows="2" required>{{ orden.estado_fisico }}</textarea></div>
+    </div>
+
+    <div class="grid grid-3">
+      <div class="form-group"><label>Diagnóstico Técnico</label><textarea name="diagnostico_tecnico" rows="3" placeholder="Diagnóstico inicial y hallazgos técnicos...">{{ orden.diagnostico_tecnico or '' }}</textarea></div>
+      <div class="form-group"><label>Proceso realizado</label><textarea name="proceso_realizado" rows="3" placeholder="Detalle del procedimiento o reparación realizada al dispositivo...">{{ orden.proceso_realizado or '' }}</textarea></div>
+      <div class="form-group"><label>Notas internas del taller</label><textarea name="notas_internas" rows="3">{{ orden.notas_internas or '' }}</textarea></div>
+    </div>
+
+    {% if imagenes %}
+      <div class="form-group">
+        <label>Fotografías de la orden (opcional: marca las que deseas eliminar al guardar)</label>
+        <div class="gallery-grid">
+          {% for img in imagenes %}
+            <label class="gallery-item" style="margin:0; font-weight:500;">
+              <img src="/{{ img.ruta_miniatura }}" alt="{{ img.descripcion }}" />
+              <div class="gallery-meta">
+                <span>{{ img.etapa }}</span>
+                <span style="display:inline-flex; align-items:center; gap:0.25rem; color:var(--danger);">
+                  <input type="checkbox" name="eliminar_fotos" value="{{ img.id }}" style="width:auto;" />
+                  Eliminar
+                </span>
+              </div>
+            </label>
+          {% endfor %}
+        </div>
+      </div>
+    {% endif %}
+
+    <div class="grid grid-4">
+      <div class="form-group"><label>Prioridad</label>
+        <select name="prioridad">
+          <option value="Normal" {% if orden.prioridad == 'Normal' %}selected{% endif %}>Normal</option>
+          <option value="Urgente" {% if orden.prioridad == 'Urgente' %}selected{% endif %}>Urgente</option>
+        </select>
+      </div>
+      <div class="form-group"><label>Estado de la Orden</label>
+        <select id="editEstado" name="estado">
+          {% for est in estados %}
+            <option value="{{ est }}" {% if orden.estado == est %}selected{% endif %}>{{ est }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group"><label>Mano de Obra ($ USD)</label>
+        <input name="mano_obra" type="number" step="0.01" min="0" value="{{ '%.2f'|format(orden.mano_obra) }}" />
+      </div>
+      <div class="form-group"><label>Aplica IVA ({{ '%.0f'|format(orden.iva_porcentaje) }}%)</label>
+        <select name="incluye_iva">
+          <option value="1" {% if orden.incluye_iva == 1 %}selected{% endif %}>Sí</option>
+          <option value="0" {% if orden.incluye_iva == 0 %}selected{% endif %}>No</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="refundBox" class="alert alert-warn" style="display:none;">
+      <div class="flex-between">
+        <label style="display:flex; align-items:center; gap:0.4rem; font-weight:600;">
+          <input type="checkbox" name="reembolsar_abono" value="1" style="width:auto;" />
+          Devolver abono pagado (${{ '%.2f'|format(orden.total_pagado) }}) como egreso/reembolso en Caja
+        </label>
+        <select name="metodo_reembolso" style="max-width:220px;">
+          {% for m in metodos %}<option value="{{ m }}">{{ m }}</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+
+    <button type="submit" class="btn btn-primary">💾 Guardar cambios de la orden</button>
+  </form>
+</div>
+
+<!-- Historial -->
+<div class="card">
+  <div class="card-header"><h2 class="card-title">📜 Historial de la Orden</h2></div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Fecha</th><th>Usuario</th><th>Acción</th><th>Transición</th><th>Detalle</th></tr></thead>
+      <tbody>
+        {% for h in historial %}
+          <tr>
+            <td style="font-size:0.8rem;">{{ h.creado_en }}</td>
+            <td>{{ h.usuario_nombre or 'Sistema' }}</td>
+            <td><strong>{{ h.accion }}</strong></td>
+            <td>{% if h.estado_nuevo %}{{ h.estado_anterior or '-' }} → {{ h.estado_nuevo }}{% else %}-{% endif %}</td>
+            <td>{{ h.detalle }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function() {
+  const sel = document.getElementById("editEstado");
+  const box = document.getElementById("refundBox");
+  const paid = {{ orden.total_pagado or 0 }};
+  function syncRefund() {
+    box.style.display = (sel.value === "Sin Reparación" && paid > 0) ? "block" : "none";
+  }
+  sel.addEventListener("change", syncRefund);
+  syncRefund();
+})();
+</script>
+{% endblock %}

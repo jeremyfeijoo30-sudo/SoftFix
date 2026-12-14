@@ -1,0 +1,350 @@
+{% extends "base.html" %}
+{% block title %}Nueva Orden de Servicio — {{ cfg.nombre_taller }}{% endblock %}
+{% block page_title %}➕ Registrar Nueva Orden de Servicio{% endblock %}
+
+{% block content %}
+{% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
+
+<form id="orderForm" method="post" action="/ordenes/nueva" enctype="multipart/form-data">
+  <div class="grid grid-2">
+    <!-- Datos del Cliente -->
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">1. Datos del Cliente</h2>
+        <span class="muted" style="font-size:0.8rem;">Campos con <span class="req">*</span> son obligatorios</span>
+      </div>
+
+      <div class="form-group">
+        <label>Buscar cliente existente (opcional)</label>
+        <input id="clientLookup" type="text" placeholder="Escribe nombre, teléfono o cédula para autocompletar..." autocomplete="off" />
+        <div id="clientSuggestions" style="display:none; border:1px solid var(--border); border-radius:8px; margin-top:4px; background:var(--surface);"></div>
+        <input type="hidden" id="cliente_id" name="cliente_id" value="" />
+      </div>
+
+      <div class="form-group">
+        <label>Nombre completo / Razón social <span class="req">*</span></label>
+        <input id="cliente_nombre" name="cliente_nombre" required placeholder="Ej. Juan Carlos Pérez" />
+      </div>
+
+      <div class="grid grid-2">
+        <div class="form-group">
+          <label>Teléfono / WhatsApp <span class="req">*</span></label>
+          <input id="cliente_telefono" name="cliente_telefono" required placeholder="0991234567" />
+        </div>
+        <div class="form-group">
+          <label>Cédula / DNI / RUC</label>
+          <input id="cliente_documento" name="cliente_documento" placeholder="Opcional" />
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Correo electrónico</label>
+        <input id="cliente_email" name="cliente_email" type="email" placeholder="opcional@correo.com" />
+      </div>
+    </div>
+
+    <!-- Datos del Equipo -->
+    <div class="card">
+      <div class="card-header"><h2 class="card-title">2. Datos del Equipo</h2></div>
+
+      <div class="grid grid-3">
+        <div class="form-group">
+          <label>Tipo de dispositivo <span class="req">*</span></label>
+          <select name="tipo_dispositivo" required>
+            {% for tp in tipos %}
+              <option value="{{ tp }}">{{ tp }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Marca <span class="req">*</span></label>
+          <input name="marca" required placeholder="HP, Dell, Lenovo, Epson..." />
+        </div>
+        <div class="form-group">
+          <label>Modelo <span class="req">*</span></label>
+          <input name="modelo" required placeholder="Pavilion 15 / L3250..." />
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Número de Serie / Service Tag <span class="req">*</span></label>
+        <div class="input-row">
+          <input id="numero_serie" name="numero_serie" required placeholder="Ej. 5CD1234XYZ" />
+          <label style="display:flex; align-items:center; gap:0.35rem; white-space:nowrap; font-weight:500;">
+            <input type="checkbox" id="sin_serie" name="sin_serie" value="1" style="width:auto;" />
+            Ilegible / Sin serie
+          </label>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Accesorios incluidos</label>
+        <input name="accesorios" placeholder="Cargador original, bolso, mouse inalámbrico, cable poder..." />
+      </div>
+
+      <div class="form-group">
+        <label>Contraseña o PIN del equipo (Opcional)</label>
+        <div class="input-row">
+          <input id="pin_contrasena" name="pin_contrasena" type="password" placeholder="PIN / clave de usuario" />
+          <button type="button" class="btn btn-sm" onclick="togglePinVisibility('pin_contrasena', this)">👁 Ver</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Diagnóstico y Evidencia Fotográfica -->
+  <div class="grid grid-2">
+    <div class="card">
+      <div class="card-header"><h2 class="card-title">3. Diagnóstico y Estado Inicial</h2></div>
+      <div class="form-group">
+        <label>Falla reportada por el cliente <span class="req">*</span></label>
+        <textarea name="falla_reportada" rows="3" required placeholder="Describe el problema que menciona el cliente..."></textarea>
+      </div>
+      <div class="form-group">
+        <label>Estado físico estético al recibirlo <span class="req">*</span></label>
+        <textarea name="estado_fisico" rows="3" required placeholder="Rayones en tapa, golpe esquina derecha, faltan 2 tornillos, pantalla intacta..."></textarea>
+      </div>
+      <div class="form-group">
+        <label>Diagnóstico técnico inicial (Editable)</label>
+        <textarea name="diagnostico_tecnico" rows="2" placeholder="Opcional al recibir, editable durante revisión..."></textarea>
+      </div>
+      <div class="form-group">
+        <label>Proceso realizado</label>
+        <textarea name="proceso_realizado" rows="2" placeholder="Describe qué se le realizó al dispositivo, PC o equipo (opcional al recibir, editable luego)..."></textarea>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">4. Evidencia Fotográfica <span class="req">*</span></h2>
+        <span class="muted" style="font-size:0.8rem;">Mínimo 1 imagen</span>
+      </div>
+
+      <div class="form-group">
+        <label>Subir desde archivo (una o varias imágenes)</label>
+        <input id="fotosInput" name="fotos" type="file" accept="image/*" multiple />
+      </div>
+
+      <div style="margin-bottom:0.75rem;">
+        <div class="gap-sm">
+          <button type="button" id="btnStartCam" class="btn btn-sm">📷 Usar cámara web</button>
+          <button type="button" id="btnSnapCam" class="btn btn-success btn-sm" style="display:none;">📸 Capturar foto</button>
+          <button type="button" id="btnStopCam" class="btn btn-sm" style="display:none;">⏹ Cerrar cámara</button>
+        </div>
+        <video id="camVideo" autoplay playsinline style="display:none; width:100%; max-height:220px; margin-top:0.5rem; border-radius:8px; background:#000;"></video>
+        <canvas id="camCanvas" style="display:none;"></canvas>
+      </div>
+
+      <div id="photoPreviewGrid" class="gallery-grid"></div>
+      <small id="photoCountMsg" class="muted">0 fotografía(s) lista(s) para subir.</small>
+    </div>
+  </div>
+
+  <!-- Datos Administrativos -->
+  <div class="card">
+    <div class="card-header"><h2 class="card-title">5. Datos Administrativos, Presupuesto y Abono</h2></div>
+    <div class="grid grid-4">
+      <div class="form-group">
+        <label>Técnico asignado</label>
+        <select name="tecnico_id">
+          {% for tec in tecnicos %}
+            <option value="{{ tec.id }}">{{ tec.nombre }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Prioridad</label>
+        <select name="prioridad">
+          <option value="Normal">Normal</option>
+          <option value="Urgente">Urgente</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Estado de la orden <span class="req">*</span></label>
+        <select name="estado" required>
+          {% for est in estados %}
+            <option value="{{ est }}" {% if est == 'Recibido' %}selected{% endif %}>{{ est }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label>¿Aplica IVA ({{ '%.0f'|format(cfg.iva_porcentaje) }}%)?</label>
+        <select name="incluye_iva">
+          <option value="1" {% if cfg.aplicar_iva_por_defecto == 1 %}selected{% endif %}>Sí (+{{ '%.0f'|format(cfg.iva_porcentaje) }}% IVA)</option>
+          <option value="0" {% if cfg.aplicar_iva_por_defecto == 0 %}selected{% endif %}>No (Monto directo)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="grid grid-3">
+      <div class="form-group">
+        <label>Mano de obra / Revisión inicial ($ USD, editable luego)</label>
+        <input name="mano_obra" type="number" step="0.01" min="0" value="0.00" />
+      </div>
+      <div class="form-group">
+        <label>Abono inicial ($ USD — se registra en caja si &gt; 0)</label>
+        <input name="abono_inicial" type="number" step="0.01" min="0" value="0.00" />
+      </div>
+      <div class="form-group">
+        <label>Método de pago del abono</label>
+        <select name="metodo_abono">
+          {% for m in metodos %}
+            <option value="{{ m }}">{{ m }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+
+    <div class="gap-sm" style="margin-top:0.5rem;">
+      <button type="submit" class="btn btn-primary">💾 Guardar Orden y Ver Comprobante</button>
+      <a href="/panel" class="btn">Cancelar</a>
+    </div>
+  </div>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function() {
+  // Sin serie toggle
+  const chkSin = document.getElementById("sin_serie");
+  const inpSerie = document.getElementById("numero_serie");
+  chkSin.addEventListener("change", () => {
+    if (chkSin.checked) {
+      inpSerie.value = "Ilegible/Sin serie";
+      inpSerie.readOnly = true;
+    } else {
+      if (inpSerie.value === "Ilegible/Sin serie") inpSerie.value = "";
+      inpSerie.readOnly = false;
+    }
+  });
+
+  // Autocompletado de clientes
+  const lookup = document.getElementById("clientLookup");
+  const box = document.getElementById("clientSuggestions");
+  let cTimer = null;
+  lookup.addEventListener("input", () => {
+    clearTimeout(cTimer);
+    if (lookup.value.trim().length < 2) { box.style.display = "none"; return; }
+    cTimer = setTimeout(async () => {
+      const r = await fetch(`/api/clientes/buscar?q=${encodeURIComponent(lookup.value)}`);
+      if (!r.ok) return;
+      const data = await r.json();
+      if (!data.clientes.length) { box.style.display = "none"; return; }
+      box.innerHTML = data.clientes.map(c => `
+        <div style="padding:0.45rem 0.7rem; cursor:pointer; border-bottom:1px solid var(--border);"
+             data-id="${c.id}" data-nom="${c.nombre_completo}" data-tel="${c.telefono}"
+             data-doc="${c.documento || ''}" data-mail="${c.email || ''}">
+          <strong>${c.nombre_completo}</strong> · ${c.telefono} ${c.documento ? '(' + c.documento + ')' : ''}
+        </div>
+      `).join("");
+      box.style.display = "block";
+    }, 200);
+  });
+  box.addEventListener("click", (ev) => {
+    const item = ev.target.closest("[data-id]");
+    if (!item) return;
+    document.getElementById("cliente_id").value = item.dataset.id;
+    document.getElementById("cliente_nombre").value = item.dataset.nom;
+    document.getElementById("cliente_telefono").value = item.dataset.tel;
+    document.getElementById("cliente_documento").value = item.dataset.doc;
+    document.getElementById("cliente_email").value = item.dataset.mail;
+    box.style.display = "none";
+    lookup.value = item.dataset.nom;
+  });
+
+  // Manejo combinado de archivos + cámara web en DataTransfer
+  const fotosInput = document.getElementById("fotosInput");
+  const grid = document.getElementById("photoPreviewGrid");
+  const countMsg = document.getElementById("photoCountMsg");
+  const collected = new DataTransfer();
+
+  function refreshPreviews() {
+    grid.innerHTML = "";
+    Array.from(collected.files).forEach((file, idx) => {
+      const url = URL.createObjectURL(file);
+      const card = document.createElement("div");
+      card.className = "gallery-item";
+      card.innerHTML = `
+        <img src="${url}" alt="Foto ${idx + 1}" />
+        <div class="gallery-meta">
+          <span>#${idx + 1}</span>
+          <button type="button" class="btn btn-xs btn-danger" data-rm="${idx}">✕</button>
+        </div>
+      `;
+      grid.appendChild(card);
+    });
+    countMsg.textContent = `${collected.files.length} fotografía(s) lista(s) para subir.`;
+    fotosInput.files = collected.files;
+  }
+
+  fotosInput.addEventListener("change", () => {
+    for (const f of fotosInput.files) {
+      collected.items.add(f);
+    }
+    refreshPreviews();
+  });
+
+  grid.addEventListener("click", (ev) => {
+    const btn = ev.target.closest("[data-rm]");
+    if (!btn) return;
+    const idx = Number(btn.dataset.rm);
+    const next = new DataTransfer();
+    Array.from(collected.files).forEach((f, i) => { if (i !== idx) next.items.add(f); });
+    collected.items.clear();
+    Array.from(next.files).forEach(f => collected.items.add(f));
+    refreshPreviews();
+  });
+
+  // Cámara Web (getUserMedia)
+  const video = document.getElementById("camVideo");
+  const canvas = document.getElementById("camCanvas");
+  const btnStart = document.getElementById("btnStartCam");
+  const btnSnap = document.getElementById("btnSnapCam");
+  const btnStop = document.getElementById("btnStopCam");
+  let stream = null;
+
+  btnStart.addEventListener("click", async () => {
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+      video.srcObject = stream;
+      video.style.display = "block";
+      btnSnap.style.display = "inline-flex";
+      btnStop.style.display = "inline-flex";
+    } catch (e) {
+      alert("No se pudo acceder a la cámara web. Verifica permisos del navegador o sube una imagen desde archivo.");
+    }
+  });
+
+  btnSnap.addEventListener("click", () => {
+    if (!stream) return;
+    canvas.width = video.videoWidth || 1280;
+    canvas.height = video.videoHeight || 720;
+    canvas.getContext("2d").drawImage(video, 0, 0);
+    canvas.toBlob((blob) => {
+      if (!blob) return;
+      const file = new File([blob], `cam_${Date.now()}.jpg`, { type: "image/jpeg" });
+      collected.items.add(file);
+      refreshPreviews();
+    }, "image/jpeg", 0.9);
+  });
+
+  btnStop.addEventListener("click", () => {
+    if (stream) {
+      stream.getTracks().forEach(t => t.stop());
+      stream = null;
+    }
+    video.style.display = "none";
+    btnSnap.style.display = "none";
+    btnStop.style.display = "none";
+  });
+
+  document.getElementById("orderForm").addEventListener("submit", (ev) => {
+    if (collected.files.length === 0) {
+      ev.preventDefault();
+      alert("Debes adjuntar o capturar al menos una fotografía del estado inicial del equipo.");
+    }
+  });
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Cierre de Caja #{{ sesion.id }} — {{ cfg.nombre_taller }}</title>
+  <style>
+    body { font-family: "Segoe UI", Arial, sans-serif; margin: 20px; font-size: 13px; color: #111; }
+    .sheet { max-width: 780px; margin: 0 auto; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 14px; }
+    .box { border: 1px solid #cbd5e1; border-radius: 6px; padding: 10px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+    th, td { border-bottom: 1px solid #e2e8f0; padding: 6px; text-align: left; }
+    .right { text-align: right; }
+    .no-print { margin-bottom: 12px; display: flex; gap: 8px; }
+    @media print { .no-print { display: none; } body { margin: 0; } }
+  </style>
+</head>
+<body>
+  <div class="sheet">
+    <div class="no-print">
+      <button onclick="window.print()">🖨 Imprimir Reporte</button>
+      <a href="/caja/cierre/{{ sesion.id }}/pdf"><button type="button">📄 Descargar PDF</button></a>
+      <button onclick="window.close()">Cerrar</button>
+    </div>
+
+    <h2 style="margin:0;">{{ cfg.nombre_taller }} — Cierre de Caja #{{ sesion.id }}</h2>
+    <p style="margin:4px 0 14px 0; color:#475569;">
+      {{ cfg.direccion }} · Tel: {{ cfg.telefono_whatsapp }}<br />
+      Apertura: {{ sesion.fecha_apertura }} | Cierre: {{ sesion.fecha_cierre or 'En curso' }}
+    </p>
+
+    <div class="grid2">
+      <div class="box">
+        <strong>ARQUEO DE EFECTIVO</strong>
+        <table>
+          <tr><td>Base inicial:</td><td class="right">${{ '%.2f'|format(sesion.monto_inicial_efectivo) }}</td></tr>
+          <tr><td>(+) Ingresos efectivo:</td><td class="right">${{ '%.2f'|format(sesion.total_ingresos_efectivo) }}</td></tr>
+          <tr><td>(-) Egresos/Reembolsos:</td><td class="right">${{ '%.2f'|format(sesion.total_egresos_efectivo) }}</td></tr>
+          <tr><td><strong>Esperado en caja:</strong></td><td class="right"><strong>${{ '%.2f'|format(sesion.saldo_esperado_efectivo) }}</strong></td></tr>
+          <tr><td>Contado físico:</td><td class="right">${{ '%.2f'|format(sesion.efectivo_contado or 0) }}</td></tr>
+          <tr><td><strong>Diferencia:</strong></td><td class="right"><strong>${{ '%.2f'|format(sesion.diferencia_efectivo or 0) }}</strong></td></tr>
+        </table>
+      </div>
+      <div class="box">
+        <strong>BILLETERA DIGITAL DEL TURNO</strong>
+        <table>
+          <tr><td>Transferencia / Depósito:</td><td class="right">${{ '%.2f'|format(sesion.total_transferencia) }}</td></tr>
+          <tr><td>QR (Deuna! / Ahorita!):</td><td class="right">${{ '%.2f'|format(sesion.total_qr) }}</td></tr>
+          <tr><td>Tarjeta:</td><td class="right">${{ '%.2f'|format(sesion.total_tarjeta) }}</td></tr>
+          <tr><td><strong>TOTAL DIGITAL:</strong></td><td class="right"><strong>${{ '%.2f'|format((sesion.total_transferencia or 0) + (sesion.total_qr or 0) + (sesion.total_tarjeta or 0)) }}</strong></td></tr>
+        </table>
+      </div>
+    </div>
+
+    <strong>DETALLE DE MOVIMIENTOS</strong>
+    <table>
+      <thead><tr><th>Fecha</th><th>Tipo</th><th>Método</th><th>Concepto</th><th class="right">Monto</th></tr></thead>
+      <tbody>
+        {% for m in movimientos %}
+          <tr>
+            <td>{{ m.creado_en }}</td><td>{{ m.tipo }}</td><td>{{ m.metodo_pago }}</td>
+            <td>{{ m.concepto }}</td><td class="right">${{ '%.2f'|format(m.monto) }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% if sesion.notas_cierre %}
+      <p style="margin-top:10px;"><strong>Notas:</strong> {{ sesion.notas_cierre }}</p>
+    {% endif %}
+  </div>
+</body>
+</html>

@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Ticket {{ orden.codigo }}</title>
+  <style>
+    @page { size: 80mm auto; margin: 4mm; }
+    body { font-family: "Consolas", "Courier New", monospace; width: 72mm; margin: 6px auto; font-size: 11px; color: #000; }
+    .center { text-align: center; }
+    .line { border-top: 1px dashed #000; margin: 6px 0; }
+    .row { display: flex; justify-content: space-between; }
+    .no-print { margin-bottom: 10px; text-align: center; }
+    @media print { .no-print { display: none; } body { margin: 0; } }
+  </style>
+</head>
+<body>
+  <div class="no-print">
+    <button onclick="window.print()">🖨 Imprimir Ticket</button>
+    <a href="/ordenes/{{ orden.id }}/pdf?formato=ticket"><button type="button">📄 PDF 80mm</button></a>
+  </div>
+  <div class="center">
+    <strong style="font-size:14px;">{{ cfg.nombre_taller }}</strong><br />
+    {{ cfg.direccion }}<br />
+    WhatsApp: {{ cfg.telefono_whatsapp }}
+  </div>
+  <div class="line"></div>
+  <div class="center">
+    <strong>ORDEN {{ orden.codigo }}</strong><br />
+    {{ orden.fecha_ingreso }}<br />
+    Estado: {{ orden.estado }}
+  </div>
+  <div class="line"></div>
+  <div>
+    <strong>Cliente:</strong> {{ orden.cliente_nombre }}<br />
+    <strong>Tel:</strong> {{ orden.cliente_telefono }}<br />
+    <strong>Equipo:</strong> {{ orden.tipo_dispositivo }} {{ orden.marca }} {{ orden.modelo }}<br />
+    <strong>Serie:</strong> {{ orden.numero_serie }}<br />
+    <strong>Falla:</strong> {{ orden.falla_reportada }}<br />
+    <strong>Estado físico:</strong> {{ orden.estado_fisico }}
+    {% if orden.proceso_realizado %}<br /><strong>Proceso realizado:</strong> {{ orden.proceso_realizado }}{% endif %}
+  </div>
+  {% if repuestos %}
+    <div class="line"></div>
+    <strong>Repuestos:</strong><br />
+    {% for r in repuestos %}
+      <div class="row"><span>{{ r.cantidad }}x {{ r.descripcion[:20] }}</span><span>${{ '%.2f'|format(r.subtotal) }}</span></div>
+    {% endfor %}
+  {% endif %}
+  <div class="line"></div>
+  <div class="row"><span>Mano de Obra:</span><span>${{ '%.2f'|format(orden.mano_obra) }}</span></div>
+  <div class="row"><span>Repuestos:</span><span>${{ '%.2f'|format(orden.total_repuestos) }}</span></div>
+  <div class="row"><span>IVA:</span><span>${{ '%.2f'|format(orden.iva_monto) }}</span></div>
+  <div class="row"><strong>TOTAL:</strong><strong>${{ '%.2f'|format(orden.total) }}</strong></div>
+  <div class="row"><span>Pagado:</span><span>${{ '%.2f'|format(orden.total_pagado) }}</span></div>
+  <div class="row"><strong>SALDO:</strong><strong>${{ '%.2f'|format(orden.saldo_pendiente) }}</strong></div>
+  <div class="line"></div>
+  <div style="font-size:9.5px;">
+    Garantía de 30 días sobre el trabajo realizado. Equipos no retirados en 45 días quedan fuera de custodia.
+  </div>
+  <div style="margin-top:28px; border-top:1px solid #000; text-align:center; padding-top:3px;">
+    Firma del Cliente
+  </div>
+</body>
+</html>

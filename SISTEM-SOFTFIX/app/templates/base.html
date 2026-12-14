@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="{{ cfg.idioma or 'es' }}"
+      data-theme="{{ cfg.tema or 'claro' }}"
+      data-font="{{ cfg.tamano_letra or 'normal' }}">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}{{ cfg.nombre_taller or 'SoftFix' }}{% endblock %}</title>
+  <link rel="stylesheet" href="/static/css/app.css" />
+  {% block head_extra %}{% endblock %}
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar no-print">
+      <div class="brand">
+        {% if cfg.ruta_logo %}
+          <img src="/{{ cfg.ruta_logo }}" alt="{{ cfg.nombre_taller }}" />
+        {% else %}
+          <div class="brand-badge">SF</div>
+        {% endif %}
+        <div>
+          <div class="brand-title">{{ cfg.nombre_taller or 'SoftFix' }}</div>
+          <div class="brand-sub">Loja, Ecuador</div>
+        </div>
+      </div>
+
+      <nav class="nav-links">
+        <a href="/panel" class="nav-link {% if active_nav == 'dashboard' %}active{% endif %}">📋 {{ t.dashboard }}</a>
+        <a href="/ordenes/nueva" class="nav-link {% if active_nav == 'new_order' %}active{% endif %}">➕ {{ t.new_order }}</a>
+        <a href="/inventario" class="nav-link {% if active_nav == 'inventory' %}active{% endif %}">🧰 {{ t.inventory }}</a>
+        <a href="/caja" class="nav-link {% if active_nav == 'cashbox' %}active{% endif %}">💵 {{ t.cashbox }}</a>
+        <a href="/configuracion" class="nav-link {% if active_nav == 'settings' %}active{% endif %}">⚙️ {{ t.settings }}</a>
+      </nav>
+
+      <div class="sidebar-footer">
+        {% if user %}
+          <div>👤 <strong>{{ user.nombre }}</strong> ({{ user.rol }})</div>
+        {% endif %}
+        <div class="gap-sm">
+          <button type="button" class="btn btn-xs" onclick="toggleQuickTheme()">🌓 Tema</button>
+          <a href="/logout" class="btn btn-xs">{{ t.logout }}</a>
+        </div>
+      </div>
+    </aside>
+
+    <div class="main-area">
+      <header class="topbar no-print">
+        <h1 class="page-title">{% block page_title %}{{ cfg.nombre_taller or 'SoftFix' }}{% endblock %}</h1>
+        <div class="topbar-actions">
+          {% block topbar_actions %}{% endblock %}
+        </div>
+      </header>
+
+      <main class="content">
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+
+  <!-- Modal global de zoom para imágenes -->
+  <div id="zoomModal" class="modal-backdrop no-print" onclick="if(event.target===this) closeImageZoom()">
+    <div class="modal-box">
+      <div class="flex-between">
+        <strong id="zoomModalCap">Vista previa</strong>
+        <button type="button" class="btn btn-sm" onclick="closeImageZoom()">✕ Cerrar</button>
+      </div>
+      <img id="zoomModalImg" src="" alt="Imagen ampliada" />
+    </div>
+  </div>
+
+  <script src="/static/js/app.js"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

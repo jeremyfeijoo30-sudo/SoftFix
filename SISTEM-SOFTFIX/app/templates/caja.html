@@ -1,0 +1,247 @@
+{% extends "base.html" %}
+{% block title %}Caja y Cierre Diario — {{ cfg.nombre_taller }}{% endblock %}
+{% block page_title %}💵 Movimientos, Billetera Digital y Cierre de Caja{% endblock %}
+
+{% block content %}
+{% if ok %}<div class="alert alert-ok">{{ ok }}</div>{% endif %}
+{% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
+
+{% if not abierta %}
+  <div class="card">
+    <div class="card-header"><h2 class="card-title">🔓 Apertura de Caja del Día</h2></div>
+    <p class="muted" style="margin-top:0;">No hay ninguna sesión de caja abierta en este momento. Ingresa el efectivo base con el que inicias el turno.</p>
+    <form method="post" action="/caja/abrir" class="gap-sm">
+      <div class="form-group" style="margin-bottom:0; max-width:240px;">
+        <label>Monto inicial en efectivo ($ USD)</label>
+        <input name="monto_inicial" type="number" step="0.01" min="0" value="0.00" required />
+      </div>
+      <button type="submit" class="btn btn-primary" style="margin-top:1.35rem;">🔓 Abrir Caja</button>
+    </form>
+  </div>
+{% else %}
+  <!-- Panel en tiempo real: Efectivo vs Billetera Digital estilo Uber Driver -->
+  <div class="grid grid-2" style="margin-bottom:1rem;">
+    <div class="card" style="margin-bottom:0;">
+      <div class="card-header">
+        <h2 class="card-title">💵 Efectivo en Caja (Turno #{{ abierta.id }})</h2>
+        <span class="badge badge-listo">ABIERTA</span>
+      </div>
+      <div class="grid grid-2">
+        <div>
+          <div class="kpi-label">Base Inicial</div>
+          <div style="font-size:1.15rem; font-weight:700;">${{ '%.2f'|format(resumen.monto_inicial_efectivo) }}</div>
+        </div>
+        <div>
+          <div class="kpi-label">Saldo Esperado Efectivo</div>
+          <div style="font-size:1.55rem; font-weight:800; color:var(--success);">${{ '%.2f'|format(resumen.saldo_esperado_efectivo) }}</div>
+        </div>
+        <div>
+          <div class="kpi-label">(+) Ingresos Efectivo</div>
+          <div style="font-weight:700; color:var(--primary);">${{ '%.2f'|format(resumen.total_ingresos_efectivo) }}</div>
+        </div>
+        <div>
+          <div class="kpi-label">(-) Egresos / Reembolsos Efectivo</div>
+          <div style="font-weight:700; color:var(--danger);">${{ '%.2f'|format(resumen.total_egresos_efectivo) }}</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Apartado Digital estilo Uber Driver -->
+    <div class="wallet-card">
+      <div class="flex-between">
+        <div>
+          <div style="font-size:0.78rem; text-transform:uppercase; color:#94a3b8; letter-spacing:0.04em;">
+            Billetera Digital del Turno (No suma al efectivo físico)
+          </div>
+          <div style="font-size:1.85rem; font-weight:800; color:#38bdf8; margin-top:0.2rem;">
+            ${{ '%.2f'|format(resumen.total_digital) }}
+          </div>
+        </div>
+        <span style="background:rgba(56,189,248,0.18); color:#7dd3fc; padding:0.3rem 0.7rem; border-radius:999px; font-size:0.78rem; font-weight:700;">
+          ⚡ Cobros Digitales
+        </span>
+      </div>
+      <div class="wallet-grid">
+        <div class="wallet-pill">
+          <div class="wallet-pill-label">🏦 Transferencia / Dep.</div>
+          <div class="wallet-pill-val">${{ '%.2f'|format(resumen.total_transferencia) }}</div>
+        </div>
+        <div class="wallet-pill">
+          <div class="wallet-pill-label">📱 QR (Deuna / Ahorita)</div>
+          <div class="wallet-pill-val">${{ '%.2f'|format(resumen.total_qr) }}</div>
+        </div>
+        <div class="wallet-pill">
+          <div class="wallet-pill-label">💳 Tarjeta</div>
+          <div class="wallet-pill-val">${{ '%.2f'|format(resumen.total_tarjeta) }}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid grid-2">
+    <!-- Registro manual de Egreso / Ingreso -->
+    <div class="card">
+      <div class="card-header"><h2 class="card-title">📝 Registrar Gasto / Egreso o Ingreso Manual</h2></div>
+      <form method="post" action="/caja/movimiento">
+        <div class="grid grid-3">
+          <div class="form-group">
+            <label>Tipo</label>
+            <select name="tipo">
+              <option value="egreso">Egreso / Gasto</option>
+              <option value="ingreso">Ingreso manual</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Método de pago</label>
+            <select name="metodo_pago">
+              {% for m in metodos %}<option value="{{ m }}">{{ m }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Monto ($ USD) <span class="req">*</span></label>
+            <input name="monto" type="number" step="0.01" min="0.01" required />
+          </div>
+        </div>
+        <div class="grid grid-2">
+          <div class="form-group">
+            <label>Descripción / Motivo <span class="req">*</span></label>
+            <input name="concepto" required placeholder="Compra pasta térmica, almuerzo, repuesto urgente..." />
+          </div>
+          <div class="form-group">
+            <label>N° Comprobante / Referencia</label>
+            <input name="comprobante" placeholder="Fact. / Recibo / Ref. transferencia" />
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm">💾 Registrar movimiento</button>
+      </form>
+    </div>
+
+    <!-- Cierre y Arqueo de Caja -->
+    <div class="card">
+      <div class="card-header"><h2 class="card-title">🔒 Arqueo y Cierre de Caja Diario</h2></div>
+      <form method="post" action="/caja/cerrar">
+        <div class="grid grid-2">
+          <div class="form-group">
+            <label>Saldo esperado en efectivo</label>
+            <input value="${{ '%.2f'|format(resumen.saldo_esperado_efectivo) }}" disabled />
+          </div>
+          <div class="form-group">
+            <label>Efectivo contado físicamente ($ USD) <span class="req">*</span></label>
+            <input id="efectivoContado" name="efectivo_contado" type="number" step="0.01" min="0" value="{{ '%.2f'|format(resumen.saldo_esperado_efectivo) }}" required />
+          </div>
+        </div>
+        <div id="cuadrePreview" class="alert alert-info" style="padding:0.55rem 0.85rem;">
+          Cuadre exacto ($0.00 de diferencia).
+        </div>
+        <div class="form-group">
+          <label>Notas de cierre (opcional)</label>
+          <input name="notas_cierre" placeholder="Observaciones del turno..." />
+        </div>
+        <button type="submit" class="btn btn-danger btn-sm" onclick="return confirm('¿Confirmas cerrar y bloquear esta sesión de caja?')">
+          🔒 Cerrar y Bloquear Caja del Día
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Movimientos del turno actual -->
+  <div class="card">
+    <div class="card-header"><h2 class="card-title">📑 Movimientos del Turno Actual</h2></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Fecha/Hora</th><th>Tipo</th><th>Método</th><th>Concepto</th><th>Comprobante</th><th class="text-right">Monto</th></tr></thead>
+        <tbody>
+          {% for m in movimientos %}
+            <tr>
+              <td style="font-size:0.82rem;">{{ m.creado_en }}</td>
+              <td>
+                <span class="badge {% if m.tipo == 'ingreso' %}badge-listo{% else %}badge-sin{% endif %}">{{ m.tipo|upper }}</span>
+              </td>
+              <td>{{ m.metodo_pago }}</td>
+              <td>{{ m.concepto }}</td>
+              <td class="muted">{{ m.comprobante or '-' }}</td>
+              <td class="text-right" style="color:{% if m.tipo == 'ingreso' %}var(--success){% else %}var(--danger){% endif %};">
+                <strong>{% if m.tipo != 'ingreso' %}-{% endif %}${{ '%.2f'|format(m.monto) }}</strong>
+              </td>
+            </tr>
+          {% else %}
+            <tr><td colspan="6" class="muted">Sin movimientos en este turno aún.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endif %}
+
+<!-- Historial de Cierres Bloqueados -->
+<div class="card">
+  <div class="card-header"><h2 class="card-title">🗄️ Historial de Cierres de Caja Bloqueados</h2></div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>#</th><th>Apertura</th><th>Cierre</th>
+          <th class="text-right">Esperado Efec.</th><th class="text-right">Contado</th>
+          <th class="text-right">Diferencia</th><th class="text-right">Digital (Transf/QR/Tarj)</th><th>Reportes</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in cierres %}
+          {% set dig = (c.total_transferencia or 0) + (c.total_qr or 0) + (c.total_tarjeta or 0) %}
+          <tr>
+            <td><strong>#{{ c.id }}</strong></td>
+            <td style="font-size:0.8rem;">{{ c.fecha_apertura }}</td>
+            <td style="font-size:0.8rem;">{{ c.fecha_cierre }}</td>
+            <td class="text-right">${{ '%.2f'|format(c.saldo_esperado_efectivo) }}</td>
+            <td class="text-right">${{ '%.2f'|format(c.efectivo_contado or 0) }}</td>
+            <td class="text-right">
+              {% set dif = c.diferencia_efectivo or 0 %}
+              {% if dif == 0 %}
+                <span class="badge badge-listo">Cuadre exacto</span>
+              {% elif dif > 0 %}
+                <span class="badge badge-recibido">+${{ '%.2f'|format(dif) }} Sobrante</span>
+              {% else %}
+                <span class="badge badge-sin">-${{ '%.2f'|format(dif|abs) }} Faltante</span>
+              {% endif %}
+            </td>
+            <td class="text-right"><strong>${{ '%.2f'|format(dig) }}</strong></td>
+            <td>
+              <a href="/caja/cierre/{{ c.id }}/imprimir" target="_blank" class="btn btn-xs">🖨 Imprimir</a>
+              <a href="/caja/cierre/{{ c.id }}/pdf" class="btn btn-xs btn-primary">📄 PDF</a>
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="8" class="muted">Aún no hay cierres registrados.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function() {
+  const inp = document.getElementById("efectivoContado");
+  const prev = document.getElementById("cuadrePreview");
+  if (!inp || !prev) return;
+  const esperado = {{ resumen.saldo_esperado_efectivo if resumen else 0 }};
+  function updateCuadre() {
+    const val = parseFloat(inp.value || "0");
+    const diff = Math.round((val - esperado) * 100) / 100;
+    if (diff === 0) {
+      prev.className = "alert alert-ok";
+      prev.textContent = "✅ Cuadre exacto ($0.00 de diferencia).";
+    } else if (diff > 0) {
+      prev.className = "alert alert-info";
+      prev.textContent = `ℹ️ Sobrante en caja: +$${diff.toFixed(2)}`;
+    } else {
+      prev.className = "alert alert-error";
+      prev.textContent = `⚠️ Faltante en caja: -$${Math.abs(diff).toFixed(2)}`;
+    }
+  }
+  inp.addEventListener("input", updateCuadre);
+  updateCuadre();
+})();
+</script>
+{% endblock %}

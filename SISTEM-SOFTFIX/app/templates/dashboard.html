@@ -1,0 +1,175 @@
+{% extends "base.html" %}
+{% block title %}Panel Principal — {{ cfg.nombre_taller }}{% endblock %}
+{% block page_title %}📋 Panel de Órdenes de Servicio{% endblock %}
+
+{% block topbar_actions %}
+  <a href="/ordenes/nueva" class="btn btn-primary btn-sm">➕ Nueva Orden</a>
+  <a href="/caja" class="btn btn-sm">💵 Caja</a>
+{% endblock %}
+
+{% block content %}
+<div class="grid grid-4" style="margin-bottom:1rem;">
+  <div class="kpi-card">
+    <div class="kpi-label">Órdenes Activas</div>
+    <div class="kpi-value" style="color:var(--primary);">{{ stats.activas or 0 }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Listas para Entrega</div>
+    <div class="kpi-value" style="color:var(--success);">{{ stats.listas or 0 }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Prioridad Urgente</div>
+    <div class="kpi-value" style="color:var(--danger);">{{ stats.urgentes or 0 }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Alertas Stock Bajo</div>
+    <div class="kpi-value" style="color:var(--warning);">{{ stock_bajo or 0 }}</div>
+  </div>
+</div>
+
+<div class="card">
+  <form method="get" action="/panel" class="gap-sm" style="margin-bottom:1rem;">
+    <input id="liveSearchInput" name="q" value="{{ q }}" placeholder="{{ t.search_placeholder }}" style="flex:1; min-width:240px;" />
+    <select id="liveEstadoSelect" name="estado" style="max-width:220px;">
+      <option value="">Todos los estados</option>
+      {% for est in estados %}
+        <option value="{{ est }}" {% if estado_filtro == est %}selected{% endif %}>{{ est }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit" class="btn btn-primary btn-sm">🔍 Buscar</button>
+    {% if q or estado_filtro %}
+      <a href="/panel" class="btn btn-sm">Limpiar</a>
+    {% endif %}
+  </form>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Foto</th>
+          <th>Orden</th>
+          <th>Cliente / Teléfono</th>
+          <th>Equipo / Serie</th>
+          <th>Estado</th>
+          <th>Ingreso</th>
+          <th class="text-right">Total</th>
+          <th class="text-right">Saldo</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody id="ordersTableBody">
+        {% for o in ordenes %}
+          <tr class="order-row-clickable" data-href="/ordenes/{{ o.id }}">
+            <td>
+              {% if o.miniatura %}
+                <img src="/{{ o.miniatura }}" class="thumb-sm" alt="Foto {{ o.codigo }}" />
+              {% else %}
+                <div class="thumb-sm" style="display:grid;place-items:center;font-size:0.7rem;" class="muted">Sin foto</div>
+              {% endif %}
+            </td>
+            <td>
+              <a href="/ordenes/{{ o.id }}"><strong>{{ o.codigo }}</strong></a>
+              {% if o.prioridad == 'Urgente' %}
+                <br /><span class="badge badge-urgente">URGENTE</span>
+              {% endif %}
+            </td>
+            <td>
+              <strong>{{ o.cliente_nombre }}</strong><br />
+              <span class="muted" style="font-size:0.82rem;">{{ o.cliente_telefono }}</span>
+            </td>
+            <td>
+              {{ o.tipo_dispositivo }} · {{ o.marca }} {{ o.modelo }}<br />
+              <code style="font-size:0.78rem;">{{ o.numero_serie }}</code>
+            </td>
+            <td>
+              {% set st = o.estado %}
+              <span class="badge {% if st == 'Recibido' %}badge-recibido{% elif st == 'En Diagnóstico' %}badge-diagnostico{% elif st == 'Esperando Repuesto' %}badge-esperando{% elif st == 'En Reparación' %}badge-reparacion{% elif st == 'Listo para Entrega' %}badge-listo{% elif st == 'Entregado' %}badge-entregado{% else %}badge-sin{% endif %}">
+                {{ st }}
+              </span>
+            </td>
+            <td style="font-size:0.82rem;" class="muted">{{ o.fecha_ingreso }}</td>
+            <td class="text-right"><strong>${{ '%.2f'|format(o.total) }}</strong></td>
+            <td class="text-right" style="color:{% if o.saldo_pendiente > 0 %}var(--danger){% else %}var(--success){% endif %};">
+              <strong>${{ '%.2f'|format(o.saldo_pendiente) }}</strong>
+            </td>
+            <td class="text-right">
+              <a href="/ordenes/{{ o.id }}" class="btn btn-xs btn-primary">Ver ficha</a>
+            </td>
+          </tr>
+        {% else %}
+          <tr>
+            <td colspan="9" class="muted" style="text-align:center; padding:1.5rem;">
+              No se encontraron órdenes de servicio. <a href="/ordenes/nueva">Registrar la primera orden</a>.
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function() {
+  const input = document.getElementById("liveSearchInput");
+  const select = document.getElementById("liveEstadoSelect");
+  const tbody = document.getElementById("ordersTableBody");
+  if (!input || !select || !tbody) return;
+
+  function badgeClass(st) {
+    if (st === "Recibido") return "badge-recibido";
+    if (st === "En Diagnóstico") return "badge-diagnostico";
+    if (st === "Esperando Repuesto") return "badge-esperando";
+    if (st === "En Reparación") return "badge-reparacion";
+    if (st === "Listo para Entrega") return "badge-listo";
+    if (st === "Entregado") return "badge-entregado";
+    return "badge-sin";
+  }
+
+  function esc(str) {
+    return String(str || "").replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
+  }
+
+  let timer = null;
+  async function runSearch() {
+    const url = `/api/ordenes/buscar?q=${encodeURIComponent(input.value)}&estado=${encodeURIComponent(select.value)}`;
+    const res = await fetch(url);
+    if (!res.ok) return;
+    const data = await res.json();
+    const list = data.ordenes || [];
+    if (!list.length) {
+      tbody.innerHTML = '<tr><td colspan="9" class="muted" style="text-align:center; padding:1.5rem;">Sin coincidencias.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = list.map(o => `
+      <tr class="order-row-clickable" data-href="/ordenes/${o.id}">
+        <td>${o.miniatura ? `<img src="/${esc(o.miniatura)}" class="thumb-sm" alt="Foto">` : '<div class="thumb-sm"></div>'}</td>
+        <td><a href="/ordenes/${o.id}"><strong>${esc(o.codigo)}</strong></a>${o.prioridad === 'Urgente' ? '<br><span class="badge badge-urgente">URGENTE</span>' : ''}</td>
+        <td><strong>${esc(o.cliente_nombre)}</strong><br><span class="muted" style="font-size:0.82rem;">${esc(o.cliente_telefono)}</span></td>
+        <td>${esc(o.tipo_dispositivo)} · ${esc(o.marca)} ${esc(o.modelo)}<br><code style="font-size:0.78rem;">${esc(o.numero_serie)}</code></td>
+        <td><span class="badge ${badgeClass(o.estado)}">${esc(o.estado)}</span></td>
+        <td style="font-size:0.82rem;" class="muted">${esc(o.fecha_ingreso)}</td>
+        <td class="text-right"><strong>$${Number(o.total).toFixed(2)}</strong></td>
+        <td class="text-right" style="color:${o.saldo_pendiente > 0 ? 'var(--danger)' : 'var(--success)'};"><strong>$${Number(o.saldo_pendiente).toFixed(2)}</strong></td>
+        <td class="text-right"><a href="/ordenes/${o.id}" class="btn btn-xs btn-primary">Ver ficha</a></td>
+      </tr>
+    `).join("");
+  }
+
+  tbody.addEventListener("click", (ev) => {
+    if (ev.target.closest("a, button, input, select")) return;
+    const row = ev.target.closest("tr[data-href]");
+    if (row) {
+      window.location.href = row.dataset.href;
+    }
+  });
+
+  input.addEventListener("input", () => {
+    clearTimeout(timer);
+    timer = setTimeout(runSearch, 220);
+  });
+  select.addEventListener("change", runSearch);
+})();
+</script>
+{% endblock %}
